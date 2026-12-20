@@ -12,6 +12,9 @@ export const ISLANDS = [
   { name: 'Gullspire', x: 9800, z: 6200, radius: 1200, peak: 520, seed: 83, runway: null },
   { name: 'Low Lantern', x: -1800, z: -9200, radius: 1100, peak: 150, seed: 97, runway: null },
   { name: 'East Breaker', x: 11200, z: -5200, radius: 1400, peak: 300, seed: 103, runway: null },
+  // Low mail-route islets: no strip, just landmarks that fill the sea lanes.
+  { name: 'Palm Shoal', x: 3800, z: 3800, radius: 560, peak: 125, seed: 109, runway: null },
+  { name: 'Sail Cay', x: 2900, z: -2300, radius: 520, peak: 90, seed: 113, runway: null },
 ];
 
 export function runwayEnds(island) {
@@ -193,22 +196,29 @@ function drawRunwayStrip(ctx, projector, island, palette, lit) {
   const rad = ends.headingRad;
   const px = Math.cos(rad) * r.width / 2, pz = -Math.sin(rad) * r.width / 2;
   const y = r.elevation + 1.2;
-  // Strip drawn in slices so it survives the camera crossing the threshold.
-  for (let slice = 0; slice < 14; slice++) {
-    const t0 = slice / 14, t1 = (slice + 1) / 14;
-    const at = (t, side) => ({
-      x: ends.a.x + (ends.b.x - ends.a.x) * t + px * side,
-      y,
-      z: ends.a.z + (ends.b.z - ends.a.z) * t + pz * side,
-    });
-    const quad = [at(t0, -1), at(t0, 1), at(t1, 1), at(t1, -1)];
-    const projected = quad.map((p) => projector.project(p.x, p.y, p.z));
-    if (projected.some((p) => !p || p.fwd < 10)) continue;
-    ctx.fillStyle = slice % 2 ? palette.runway : '#454b54';
-    ctx.beginPath();
-    projected.forEach((p, j) => (j === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
-    ctx.closePath();
-    ctx.fill();
+  // Pale graded shoulder first, so the strip reads as a light band from altitude
+  // and at thumbnail size, then the asphalt in slices so it survives the camera
+  // crossing the threshold.
+  for (const [halfScale, lift, colourA, colourB] of [
+    [2.05, -0.5, 'rgba(246,236,205,0.97)', 'rgba(233,218,182,0.97)'],
+    [1, 0, '#31363e', '#3e454e'],
+  ]) {
+    for (let slice = 0; slice < 14; slice++) {
+      const t0 = slice / 14, t1 = (slice + 1) / 14;
+      const at = (t, side) => ({
+        x: ends.a.x + (ends.b.x - ends.a.x) * t + px * side * halfScale,
+        y: y + lift,
+        z: ends.a.z + (ends.b.z - ends.a.z) * t + pz * side * halfScale,
+      });
+      const quad = [at(t0, -1), at(t0, 1), at(t1, 1), at(t1, -1)];
+      const projected = quad.map((p) => projector.project(p.x, p.y, p.z));
+      if (projected.some((p) => !p || p.fwd < 10)) continue;
+      ctx.fillStyle = slice % 2 ? colourA : colourB;
+      ctx.beginPath();
+      projected.forEach((p, j) => (j === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+      ctx.closePath();
+      ctx.fill();
+    }
   }
   // White edge lines so the strip reads as a runway from altitude.
   ctx.strokeStyle = 'rgba(255,246,221,0.92)';
@@ -229,10 +239,10 @@ function drawRunwayStrip(ctx, projector, island, palette, lit) {
   }
   // Apron pad beside the strip where the mail shed sits.
   const apron = [
-    { x: island.x - px * 3.4, y: y - 0.4, z: island.z - pz * 3.4 },
-    { x: island.x - px * 1.1, y: y - 0.4, z: island.z - pz * 1.1 },
-    { x: island.x - px * 1.1 + Math.sin(rad) * 150, y: y - 0.4, z: island.z - pz * 1.1 + Math.cos(rad) * 150 },
-    { x: island.x - px * 3.4 + Math.sin(rad) * 150, y: y - 0.4, z: island.z - pz * 3.4 + Math.cos(rad) * 150 },
+    { x: island.x - px * 6.4, y: y - 0.4, z: island.z - pz * 6.4 },
+    { x: island.x - px * 1.9, y: y - 0.4, z: island.z - pz * 1.9 },
+    { x: island.x - px * 1.9 + Math.sin(rad) * 150, y: y - 0.4, z: island.z - pz * 1.9 + Math.cos(rad) * 150 },
+    { x: island.x - px * 6.4 + Math.sin(rad) * 150, y: y - 0.4, z: island.z - pz * 6.4 + Math.cos(rad) * 150 },
   ];
   fillProjectedPolygon(ctx, projector, apron, 'rgba(90,96,104,0.9)');
   // Threshold bars and centreline dashes, projected so they converge with distance.
@@ -242,18 +252,34 @@ function drawRunwayStrip(ctx, projector, island, palette, lit) {
     const dash = [t0, t1].flatMap((t) => {
       const cx = ends.a.x + (ends.b.x - ends.a.x) * t;
       const cz = ends.a.z + (ends.b.z - ends.a.z) * t;
-      return [{ x: cx - px * 0.07, y: y + 0.4, z: cz - pz * 0.07 }, { x: cx + px * 0.07, y: y + 0.4, z: cz + pz * 0.07 }];
+      return [{ x: cx - px * 0.11, y: y + 0.4, z: cz - pz * 0.11 }, { x: cx + px * 0.11, y: y + 0.4, z: cz + pz * 0.11 }];
     });
     fillProjectedPolygon(ctx, projector, [dash[0], dash[1], dash[3], dash[2]], 'rgba(255,252,240,0.95)');
   }
-  for (const endT of [0.015, 0.955]) {
+  // Threshold piano keys: real projected bars, bold enough to read on final.
+  for (const endT of [0.012, 0.988]) {
+    const dirT = endT < 0.5 ? 0.055 : -0.055;
     for (let s = -3; s <= 3; s++) {
       if (s === 0) continue;
-      const cx = ends.a.x + (ends.b.x - ends.a.x) * endT + px * s * 0.24;
-      const cz = ends.a.z + (ends.b.z - ends.a.z) * endT + pz * s * 0.24;
-      const p = projector.project(cx, y + 0.5, cz);
-      if (p) { ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(1.4, Math.min(6, 3.4 * p.scale)), 0, 7); ctx.fill(); }
+      const bar = [endT, endT + dirT].flatMap((t) => {
+        const cx = ends.a.x + (ends.b.x - ends.a.x) * t + px * s * 0.25;
+        const cz = ends.a.z + (ends.b.z - ends.a.z) * t + pz * s * 0.25;
+        return [
+          { x: cx - px * 0.075, y: y + 0.5, z: cz - pz * 0.075 },
+          { x: cx + px * 0.075, y: y + 0.5, z: cz + pz * 0.075 },
+        ];
+      });
+      fillProjectedPolygon(ctx, projector, [bar[0], bar[1], bar[3], bar[2]], 'rgba(255,252,240,0.97)');
     }
+  }
+  // PAPI row beside the approach threshold: two white, two red, on the glidepath.
+  for (let i = 0; i < 4; i++) {
+    const cx = ends.a.x + px * (1.35 + i * 0.32);
+    const cz = ends.a.z + pz * (1.35 + i * 0.32);
+    const p = projector.project(cx, y + 2, cz);
+    if (!p || p.fwd > 9000) continue;
+    ctx.fillStyle = i < 2 ? '#fff6dd' : '#ff5040';
+    ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(2, Math.min(6, 90 * p.scale)), 0, 7); ctx.fill();
   }
   // Edge lights: amber dots that glow hard at night and in storm.
   for (let i = 0; i <= 14; i++) {
@@ -263,10 +289,10 @@ function drawRunwayStrip(ctx, projector, island, palette, lit) {
       const cz = ends.a.z + (ends.b.z - ends.a.z) * t + pz * 1.12 * sideSign;
       const p = projector.project(cx, y + 1.5, cz);
       if (!p || p.fwd > 9000) continue;
-      const radius = Math.max(1.6, Math.min(5, 60 * p.scale));
+      const radius = Math.max(1.8, Math.min(6, 78 * p.scale));
       if (lit) {
-        const glow = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, radius * 2.4);
-        glow.addColorStop(0, 'rgba(255,200,90,0.55)');
+        const glow = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, radius * 2.2);
+        glow.addColorStop(0, 'rgba(255,200,90,0.32)');
         glow.addColorStop(1, 'rgba(255,200,90,0)');
         ctx.fillStyle = glow;
         ctx.beginPath(); ctx.arc(p.x, p.y, radius * 2.4, 0, 7); ctx.fill();
@@ -284,10 +310,10 @@ function drawIslandBuildings(ctx, projector, island, palette, lit) {
   const px = Math.cos(rad), pz = -Math.sin(rad);
   const baseY = island.runway.elevation;
   const sheds = [
-    { along: -120, side: -95, w: 64, h: 20, roof: '#c8553d' },
-    { along: -30, side: -110, w: 48, h: 16, roof: '#2a7f7a' },
-    { along: 70, side: -92, w: 56, h: 18, roof: '#e09a3c' },
-    { along: 150, side: 88, w: 40, h: 14, roof: '#c8553d' },
+    { along: -120, side: -165, w: 64, h: 20, roof: '#c8553d' },
+    { along: -30, side: -180, w: 48, h: 16, roof: '#2a7f7a' },
+    { along: 70, side: -160, w: 56, h: 18, roof: '#e09a3c' },
+    { along: 150, side: 150, w: 40, h: 14, roof: '#c8553d' },
   ];
   for (const shed of sheds) {
     const cx = island.x + Math.sin(rad) * shed.along + px * shed.side;
@@ -311,6 +337,51 @@ function drawIslandBuildings(ctx, projector, island, palette, lit) {
         ctx.fillRect(win.x - s / 2, win.y - s / 2, s, s * 0.8);
       }
     }
+  }
+  // Arched mail hangar with a dark door, plus a parked sister plane on the apron.
+  const hangarX = island.x + Math.sin(rad) * 265 + px * -195;
+  const hangarZ = island.z + Math.cos(rad) * 265 + pz * -195;
+  const hangarBase = projector.project(hangarX, baseY, hangarZ);
+  if (hangarBase && hangarBase.fwd < 8000) {
+    const w = Math.max(8, Math.min(92, 82 * hangarBase.scale));
+    const h = w * 0.42;
+    ctx.fillStyle = lit ? '#4a4238' : '#e8d9b8';
+    ctx.fillRect(hangarBase.x - w / 2, hangarBase.y - h * 0.55, w, h * 0.55);
+    ctx.fillStyle = '#14666b';
+    ctx.beginPath();
+    ctx.ellipse(hangarBase.x, hangarBase.y - h * 0.55, w * 0.54, h * 0.62, 0, Math.PI, 0);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = lit ? '#ffd98a' : '#17384a';
+    ctx.fillRect(hangarBase.x - w * 0.3, hangarBase.y - h * 0.78, w * 0.6, h * 0.78);
+    ctx.strokeStyle = 'rgba(247,236,210,0.8)';
+    ctx.lineWidth = Math.max(1, w * 0.02);
+    ctx.beginPath();
+    ctx.moveTo(hangarBase.x, hangarBase.y - h * 0.78);
+    ctx.lineTo(hangarBase.x, hangarBase.y);
+    ctx.stroke();
+  }
+  const parkedX = island.x + Math.sin(rad) * -245 + px * -145;
+  const parkedZ = island.z + Math.cos(rad) * -245 + pz * -145;
+  const parked = projector.project(parkedX, baseY + 3, parkedZ);
+  if (parked && parked.fwd < 8000) {
+    const s = Math.max(5, Math.min(32, 34 * parked.scale));
+    ctx.save();
+    ctx.translate(parked.x, parked.y);
+    ctx.fillStyle = 'rgba(4,30,36,0.3)';
+    ctx.beginPath(); ctx.ellipse(0, s * 0.16, s * 0.85, s * 0.14, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#f7ecd2';
+    ctx.strokeStyle = 'rgba(9,42,48,0.8)';
+    ctx.lineWidth = Math.max(1, s * 0.035);
+    ctx.beginPath(); ctx.ellipse(0, 0, s * 0.24, s * 0.62, 0.5, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-s * 0.85, s * 0.28); ctx.lineTo(s * 0.72, -s * 0.34);
+    ctx.lineTo(s * 0.85, -s * 0.16); ctx.lineTo(-s * 0.72, s * 0.46);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#e4572e';
+    ctx.beginPath(); ctx.ellipse(-s * 0.3, s * 0.48, s * 0.2, s * 0.1, 0.5, 0, 7); ctx.fill();
+    ctx.fillStyle = '#17384a';
+    ctx.beginPath(); ctx.ellipse(s * 0.14, -s * 0.34, s * 0.13, s * 0.18, 0.5, 0, 7); ctx.fill();
+    ctx.restore();
   }
   // Windsocks: orange cone on a pole, streaming with the wind (drawn by caller direction).
   const sockX = island.x + px * 70, sockZ = island.z + pz * 70;
@@ -338,6 +409,10 @@ function drawIslandTrees(ctx, projector, island, palette) {
     const x = island.x + Math.cos(a) * d, z = island.z + Math.sin(a) * d;
     const ground = terrainHeightAt(x, z);
     if (ground < 4) continue;
+    if (island.runway) {
+      const ends = runwayEnds(island);
+      if (distanceToSegment(x, z, ends.a, ends.b).dist < island.runway.width * 2.1) continue;
+    }
     const p = projector.project(x, ground + 14, z);
     if (!p || p.fwd > 6500) continue;
     const size = Math.max(2, Math.min(13, 620 * p.scale));
@@ -358,7 +433,7 @@ export function drawDeliveryRing(ctx, projector, ring, timeSeconds, isNext) {
   ctx.save();
   ctx.translate(centre.x, centre.y);
   const glow = ctx.createRadialGradient(0, 0, radiusPx * 0.4, 0, 0, radiusPx * 1.7);
-  glow.addColorStop(0, isNext ? 'rgba(255,190,80,0.28)' : 'rgba(120,220,255,0.16)');
+  glow.addColorStop(0, isNext ? 'rgba(255,190,80,0.42)' : 'rgba(120,220,255,0.2)');
   glow.addColorStop(1, 'rgba(255,190,80,0)');
   ctx.fillStyle = glow;
   ctx.beginPath(); ctx.arc(0, 0, radiusPx * 1.7, 0, 7); ctx.fill();
@@ -377,6 +452,30 @@ export function drawDeliveryRing(ctx, projector, ring, timeSeconds, isNext) {
     const s = Math.max(3, radiusPx * 0.09);
     ctx.beginPath();
     ctx.moveTo(cx, cy - s); ctx.lineTo(cx + s * 0.7, cy + s * 0.6); ctx.lineTo(cx - s * 0.7, cy + s * 0.6);
+    ctx.closePath(); ctx.fill();
+  }
+  // Four bold inner chevrons pointing at the centre, so the gate reads as
+  // "fly through here" even at thumbnail size, plus a centre diamond.
+  if (radiusPx > 26) {
+    ctx.fillStyle = '#fff6dd';
+    ctx.strokeStyle = isNext ? '#e4572e' : '#14666b';
+    ctx.lineWidth = Math.max(2, radiusPx * 0.045);
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+      const tipR = radiusPx * 0.58, baseR = radiusPx * 0.84, halfW = radiusPx * 0.13;
+      const tipX = Math.cos(a) * tipR, tipY = Math.sin(a) * tipR * 0.94;
+      const bx = Math.cos(a) * baseR, by = Math.sin(a) * baseR * 0.94;
+      const pxn = -Math.sin(a), pyn = Math.cos(a);
+      ctx.beginPath();
+      ctx.moveTo(tipX, tipY);
+      ctx.lineTo(bx + pxn * halfW, by + pyn * halfW);
+      ctx.lineTo(bx - pxn * halfW, by - pyn * halfW);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+    const d = radiusPx * 0.13;
+    ctx.fillStyle = '#fff6dd';
+    ctx.beginPath();
+    ctx.moveTo(0, -d); ctx.lineTo(d * 0.72, 0); ctx.lineTo(0, d); ctx.lineTo(-d * 0.72, 0);
     ctx.closePath(); ctx.fill();
   }
   ctx.restore();
@@ -447,6 +546,124 @@ function drawBirdFlock(ctx, projector, timeSeconds) {
   }
 }
 
+// Fishing and sailing boats working the mail lanes, wakes trailing.
+const BOATS = [
+  { x: 4057, z: 2279, headingDeg: 200 }, { x: 2500, z: 2900, headingDeg: 130 },
+  { x: 1500, z: 900, headingDeg: 75 }, { x: 6200, z: 1500, headingDeg: 310 },
+  { x: -1600, z: 2600, headingDeg: 40 }, { x: -3200, z: 600, headingDeg: 160 },
+  { x: 900, z: -4200, headingDeg: 95 }, { x: 4300, z: -3600, headingDeg: 250 },
+  { x: -2400, z: -1800, headingDeg: 20 }, { x: 7600, z: 4200, headingDeg: 185 },
+  { x: -5200, z: -900, headingDeg: 285 }, { x: 900, z: 5200, headingDeg: 340 },
+];
+
+function drawBoats(ctx, projector, timeSeconds) {
+  for (const boat of BOATS) {
+    const bob = Math.sin(timeSeconds * 1.4 + boat.x * 0.01) * 1.2;
+    const p = projector.project(boat.x, 2 + bob, boat.z);
+    if (!p || p.fwd > 11000) continue;
+    const s = Math.max(4, Math.min(52, 42000 / p.fwd));
+    if (s < 5) continue;
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    // Wake and hull.
+    ctx.fillStyle = 'rgba(230,245,248,0.35)';
+    ctx.beginPath(); ctx.ellipse(0, s * 0.16, s * 1.15, s * 0.13, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#8a4b32';
+    ctx.strokeStyle = 'rgba(9,42,48,0.8)';
+    ctx.lineWidth = Math.max(1, s * 0.04);
+    ctx.beginPath();
+    ctx.moveTo(-s * 0.85, -s * 0.08); ctx.lineTo(s * 0.85, -s * 0.08);
+    ctx.lineTo(s * 0.55, s * 0.22); ctx.lineTo(-s * 0.55, s * 0.22);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#e4572e';
+    ctx.fillRect(-s * 0.85, -s * 0.2, s * 1.7, s * 0.13);
+    // Mast and two sails catching the light.
+    ctx.strokeStyle = '#5a4232';
+    ctx.lineWidth = Math.max(1.2, s * 0.05);
+    ctx.beginPath(); ctx.moveTo(0, -s * 0.1); ctx.lineTo(0, -s * 1.85); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,250,238,0.97)';
+    ctx.beginPath();
+    ctx.moveTo(s * 0.06, -s * 1.8); ctx.lineTo(s * 0.78, -s * 0.18); ctx.lineTo(s * 0.06, -s * 0.18);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,214,170,0.95)';
+    ctx.beginPath();
+    ctx.moveTo(-s * 0.06, -s * 1.62); ctx.lineTo(-s * 0.62, -s * 0.18); ctx.lineTo(-s * 0.06, -s * 0.18);
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+}
+
+// Red/green channel buoys marking each strip's approach lane over the water,
+// so the runway line reads long before the island fills the frame.
+function drawApproachBuoys(ctx, projector, lit, timeSeconds) {
+  for (const island of ISLANDS) {
+    if (!island.runway) continue;
+    const ends = runwayEnds(island);
+    const rad = ends.headingRad;
+    const px = Math.cos(rad), pz = -Math.sin(rad);
+    for (const dist of [380, 820, 1260]) {
+      for (const sideSign of [-1, 1]) {
+        const x = ends.a.x - Math.sin(rad) * dist + px * 85 * sideSign;
+        const z = ends.a.z - Math.cos(rad) * dist + pz * 85 * sideSign;
+        if (terrainHeightAt(x, z) > 3) continue;
+        const p = projector.project(x, 3, z);
+        if (!p || p.fwd > 10000) continue;
+        const s = Math.max(2.2, Math.min(10, 11000 / p.fwd));
+        const colour = sideSign < 0 ? '#ff5040' : '#2ee66b';
+        if (lit) {
+          const pulse = 0.75 + 0.25 * Math.sin(timeSeconds * 2.6 + dist * 0.01 + sideSign);
+          const glow = ctx.createRadialGradient(p.x, p.y - s, 0, p.x, p.y - s, s * 3.2 * pulse);
+          glow.addColorStop(0, sideSign < 0 ? 'rgba(255,80,64,0.5)' : 'rgba(46,230,107,0.45)');
+          glow.addColorStop(1, 'rgba(255,255,255,0)');
+          ctx.fillStyle = glow;
+          ctx.beginPath(); ctx.arc(p.x, p.y - s, s * 3.2 * pulse, 0, 7); ctx.fill();
+        }
+        ctx.fillStyle = colour;
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y - s * 1.9);
+        ctx.lineTo(p.x + s * 0.62, p.y);
+        ctx.lineTo(p.x - s * 0.62, p.y);
+        ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#fff6dd';
+        ctx.beginPath(); ctx.arc(p.x, p.y - s * 1.9, Math.max(1.4, s * 0.3), 0, 7); ctx.fill();
+      }
+    }
+  }
+}
+
+// World-anchored water sparkle: seeded glints across the whole sea, twinkling.
+const SPARKLES = Array.from({ length: 520 }, (_, i) => {
+  const r1 = Math.abs(Math.sin(i * 61.7) * 45678.9) % 1;
+  const r2 = Math.abs(Math.sin(i * 29.3) * 34567.1) % 1;
+  return { x: (r1 - 0.5) * 25000, z: (r2 - 0.5) * 25000, phase: i * 1.71 };
+});
+
+function drawWaterSparkle(ctx, projector, palette, timeSeconds) {
+  ctx.fillStyle = palette.seaSparkle;
+  for (const glint of SPARKLES) {
+    const p = projector.project(glint.x, 0.5, glint.z);
+    if (!p || p.fwd > 9500 || p.x < -30 || p.x > 1310) continue;
+    if (terrainHeightAt(glint.x, glint.z) > 2) continue;
+    const twinkle = 0.35 + 0.65 * Math.abs(Math.sin(timeSeconds * 1.8 + glint.phase));
+    ctx.globalAlpha = twinkle * Math.max(0.18, 1 - p.fwd / 10500);
+    const w = Math.max(3, Math.min(20, 13000 / p.fwd));
+    ctx.fillRect(p.x - w / 2, p.y, w, Math.max(1.4, w * 0.14));
+  }
+  ctx.globalAlpha = 1;
+}
+
+// Soft cloud shadows drifting on the sea under the cloud field.
+function drawCloudShadows(ctx, projector, timeSeconds) {
+  for (const cloud of CLOUD_FIELD) {
+    const p = projector.project(cloud.x + timeSeconds * 6 * cloud.drift + 420, 0.4, cloud.z + 260);
+    if (!p || p.fwd < 1100 || p.fwd > 15000) continue;
+    const w = cloud.size * projector.focal / p.fwd * 0.95;
+    if (w < 24) continue;
+    ctx.fillStyle = 'rgba(4,34,44,0.13)';
+    ctx.beginPath(); ctx.ellipse(p.x, p.y, w * 0.5, w * 0.11, 0, 0, 7); ctx.fill();
+  }
+}
+
 // Full world render. opts: { rings, targets, lit, stormy, timeSeconds, sunAzimuthDeg }
 export function drawWorld(ctx, width, height, camera, palette, opts) {
   const projector = makeProjector(camera, width, height);
@@ -508,6 +725,9 @@ export function drawWorld(ctx, width, height, camera, palette, opts) {
     ctx.globalAlpha = 1;
   }
 
+  drawCloudShadows(ctx, projector, opts.timeSeconds);
+  drawWaterSparkle(ctx, projector, palette, opts.timeSeconds);
+
   // Islands far to near so nearer land overlaps correctly.
   const islandsByDistance = [...ISLANDS]
     .map((island) => ({ island, dist: Math.hypot(island.x - camera.x, island.z - camera.z) }))
@@ -520,6 +740,9 @@ export function drawWorld(ctx, width, height, camera, palette, opts) {
     drawIslandBuildings(ctx, projector, island, palette, opts.lit);
     drawIslandTrees(ctx, projector, island, palette);
   }
+
+  drawBoats(ctx, projector, opts.timeSeconds);
+  drawApproachBuoys(ctx, projector, opts.lit, opts.timeSeconds);
 
   for (const target of opts.targets || []) drawDropTarget(ctx, projector, target, opts.timeSeconds, target.isNext);
   for (const ring of opts.rings || []) drawDeliveryRing(ctx, projector, ring, opts.timeSeconds, ring.isNext);

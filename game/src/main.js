@@ -318,9 +318,14 @@ function renderFlying(dt) {
   if (sortie.palette === 'night') drawStars(ctx, WIDTH, HEIGHT * 0.46, game.timeSeconds);
 
   state.shadowGroundY = Math.max(0, terrainHeightAt(state.x, state.z));
+  // A parcel rides slung under the belly while a drop (or the medicine run) is owed.
+  const parcelOwed = sortie.id === 'storm-front'
+    || sortie.objectives.slice(progress.objectiveIndex).some((o) => o.kind === 'drop');
+  state.parcelSlung = parcelOwed && game.parcels.length === 0;
+  state.parcelLabel = sortie.id === 'storm-front' ? 'MED' : 'MAIL';
   if (game.cameraMode === 'chase') {
     drawAircraftShadow(ctx, projector, state);
-    drawMailPlane(ctx, WIDTH / 2, HEIGHT * 0.66, 596, state, game.timeSeconds);
+    drawMailPlane(ctx, WIDTH / 2, HEIGHT * 0.66, 560, state, game.timeSeconds);
   } else if (game.cameraMode === 'tower') {
     drawAircraftShadow(ctx, projector, state);
     const p = projector.project(state.x, state.y, state.z);

@@ -30,17 +30,19 @@ function placePlane(game, setup) {
 export function applyShotPreset(game, shotName) {
   game.frozenShot = shotName;
   if (shotName === 'cover') {
-    // Dawn ring run, banked toward the third ring with Palmrest and its strip beyond.
+    // Dawn ring run: low south of Palmrest, last ring big and centred over the
+    // nose, the strip diagonal on the island to the right, Palm Shoal and the
+    // approach buoys filling the left and centre sea.
     game.startSortie(0);
     game.progress.objectiveIndex = 3;
     game.progress.ringsThreaded = 2;
     game.shotObjectiveLabel = 'Thread the last ring, then land at Palmrest';
     placePlane(game, {
-      x: 3900, z: 700, y: 340, headingDeg: 18, bank: -0.15, pitch: 0.07,
+      x: 4350, z: 1150, y: 175, headingDeg: 12, bank: -0.12, pitch: 0.06,
       speedKt: 124, throttle: 0.8, fuelKg: 318, damage: 6, elapsed: 97,
       toast: 'Two rings threaded — Palmrest strip ahead',
     });
-    game.shotRings = [{ x: 4550, z: 1750, y: 385, radius: 92, isNext: true }];
+    game.shotRings = [{ x: 4506, z: 1884, y: 290, radius: 98, isNext: true }];
     game.frozenTime = 14.25;
   } else if (shotName === 'cockpit') {
     // On final for Palmrest: lit panel, runway ahead, flaps down, speed nailed.

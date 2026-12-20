@@ -245,6 +245,33 @@ export function drawMailPlane(ctx, cx, cy, span, state, timeSeconds) {
   ctx.font = '800 ' + Math.round(17 * u) + 'px system-ui, sans-serif';
   ctx.fillText('AM', 3 * u, 112 * u);
 
+  // Mail parcel slung under the belly on drop and medicine sorties.
+  if (state.parcelSlung && !state.onGround) {
+    ctx.strokeStyle = '#5a4232';
+    ctx.lineWidth = 4 * u;
+    for (const sideSign of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(sideSign * 34 * u, 62 * u);
+      ctx.lineTo(sideSign * 26 * u, 98 * u);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#c98d4b';
+    ctx.strokeStyle = '#7a5326';
+    ctx.lineWidth = 2.4 * u;
+    ctx.beginPath();
+    ctx.roundRect(-34 * u, 96 * u, 68 * u, 44 * u, 6 * u);
+    ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = '#e4572e';
+    ctx.lineWidth = 4 * u;
+    ctx.beginPath();
+    ctx.moveTo(-34 * u, 118 * u); ctx.lineTo(34 * u, 118 * u);
+    ctx.moveTo(0, 96 * u); ctx.lineTo(0, 140 * u);
+    ctx.stroke();
+    ctx.fillStyle = '#fff6dd';
+    ctx.font = '800 ' + Math.round(15 * u) + 'px system-ui, sans-serif';
+    ctx.fillText(state.parcelLabel || 'MAIL', 0, 113 * u);
+  }
+
   // Landing gear: legs, spats and tyres when down.
   if (state.gearDown) {
     for (const sideSign of [-1, 1]) {
